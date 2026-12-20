@@ -23,9 +23,15 @@ const LEFT = { maxWidth: "infinity", frameAlign: "leading" };
 const t = (s, font, weight = "regular", o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
 const second = (s, font = 13, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
 
-const NAMES = { agy: "agy", codex: "Codex", claude: "Claude" };
-const label = g => g.group === "Claude and GPT" ? "agy 3rd" : g.group === "Gemini" ? "Gemini" : g.group === "Fable" ? "Fable" : NAMES[g.tool] || String(g.tool).slice(0, 8);
+const NAMES = { agy: "AGY", codex: "Codex", claude: "Claude" };
+const label = g => g.group === "Claude and GPT" ? "AGY 3rd" : g.group === "Gemini" ? "AGY" : g.group === "Fable" ? "Fable" : NAMES[g.tool] || String(g.tool).slice(0, 8);
 const pct = m => (m && typeof m.left === "number" ? Math.round(m.left) + "%" : "\u2013");
+// Logos belong to Anthropic (Claude), Google (Antigravity) and OpenAI (Codex).
+const icon = site => "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://" + site + "&size=128";
+const LOGOS = { claude: icon("claude.ai"), agy: icon("antigravity.google"), codex: icon("chatgpt.com") };
+const mark = (g, font) => (LOGOS[g.tool] ? Image(LOGOS[g.tool], { mode: "fit", width: font + 1, height: font + 1, background: "#FFFFFF", cornerRadius: 3, label: NAMES[g.tool] + " logo" }) : null);
+const longName = g => (label(g) === "AGY" ? "Antigravity" : label(g));
+const named = (g, text, font, o = {}) => HStack({ spacing: 4, ...o }, mark(g, font), t(text, font, "semibold", LEFT));
 const win = (m, long) => (m.window === "5h" ? (long ? "5 hours" : "5h") : "week");
 
 // One group for each tool and model group, the leading tool first.
@@ -79,19 +85,19 @@ function medium(ctx, p) {
   const sideLine = (name, value, time) => HStack({ spacing: 6, height: 16, width: 150 }, second(name, 13, LEFT), t(value, 13, "semibold", { monospacedDigit: true, fixedSize: true }), second(time, 13, { width: 46, frameAlign: "trailing" }));
   return VStack({ ...ROOT, design: "rounded", align: "leading", spacing: 0 },
     HStack({ align: "top", spacing: 8, height: 58, maxWidth: "infinity" },
-      VStack({ align: "leading", spacing: 0, width: 144 }, second(label(p.main) + (p.hm ? " " + win(p.hm) : "") + (old(ctx) ? " \u00B7 old" : ""), 15, { height: 18, ...LEFT }),
+      VStack({ align: "leading", spacing: 0, width: 144 }, HStack({ spacing: 4, height: 18, ...LEFT }, mark(p.main, 15), second(label(p.main) + (old(ctx) ? " \u00B7 old" : p.hm ? " " + win(p.hm) : ""), 15, LEFT)),
         t(pct(p.hm), 28, "bold", { color: ACC, accentable: true, contentTransition: "numericText", height: 34, ...LEFT }), bar(p.hm, 144, 6)),
       VStack({ align: "leading", spacing: 4, width: 150 }, sideLine("resets", "", when(ctx, p.hm)), p.side.slice(0, 2).map(s => sideLine(s.name, pct(s.m), when(ctx, s.m))))),
     Spacer({ minLength: 8 }),
     VStack({ align: "leading", spacing: 4, height: 56, maxWidth: "infinity" },
-      HStack({ spacing: 6, height: 16, maxWidth: "infinity" }, t(failed(ctx) ? "fail" : "", 13, "semibold", { color: ACC, width: 34, frameAlign: "leading" }), cols.map(g => t(label(g), 13, "semibold", { width: cw, frameAlign: "leading" }))),
+      HStack({ spacing: 6, height: 16, maxWidth: "infinity" }, t(failed(ctx) ? "fail" : "", 13, "semibold", { color: ACC, width: 34, frameAlign: "leading" }), cols.map(g => named(g, label(g), 13, { width: cw }))),
       line("5h", "5h"), line("week", "week")));
 }
 
 // One limit in a row: name, bar, percent, reset time.
-const limitRow = (ctx, g, m, h, w) => HStack({ spacing: 8, height: h, maxWidth: "infinity" }, t(label(g) + " \u00B7 " + win(m), 13, "semibold", LEFT), bar(m, w - 254), t(pct(m), 13, "semibold", { width: 42, frameAlign: "trailing", monospacedDigit: true }), second(when(ctx, m, true), 13, { width: 70, frameAlign: "trailing" }));
+const limitRow = (ctx, g, m, h, w) => HStack({ spacing: 8, height: h, maxWidth: "infinity" }, named(g, label(g) + " \u00B7 " + win(m), 13, LEFT), bar(m, w - 272), t(pct(m), 13, "semibold", { width: 42, frameAlign: "trailing", monospacedDigit: true }), second(when(ctx, m, true), 13, { width: 66, minScale: 0.7, frameAlign: "trailing" }));
 const rowsOf = (ctx, p, h, w) => p.gs.flatMap(g => metersOf(g).filter(m => m !== p.hm).map(m => limitRow(ctx, g, m, h, w)));
-const hero = (ctx, p, big, extra) => ZStack({ align: "topTrailing", height: big ? 84 : 62, maxWidth: "infinity" }, VStack({ align: "leading", spacing: 0, ...FULL, frameAlign: "topLeading" }, second(heroLabel(ctx, p, true), 15, { height: 18, ...LEFT }),
+const hero = (ctx, p, big, extra) => ZStack({ align: "topTrailing", height: big ? 84 : 62, maxWidth: "infinity" }, VStack({ align: "leading", spacing: 0, ...FULL, frameAlign: "topLeading" }, HStack({ spacing: 4, height: 18, ...LEFT }, mark(p.main, 15), second(heroLabel(ctx, p, true), 15, LEFT)),
   HStack({ align: "center", spacing: 8 }, t(pct(p.hm) + " left", big ? 48 : 34, "bold", { color: ACC, accentable: true, contentTransition: "numericText" }), failed(ctx) ? warn(true) : null)), extra);
 function nextResets(ctx, lines) {
   const up = groups(ctx.state).flatMap(g => metersOf(g).map(m => ({ g, m }))).filter(x => x.m.resets > ctx.now).sort((a, b) => a.m.resets - b.m.resets);
@@ -99,8 +105,8 @@ function nextResets(ctx, lines) {
   return VStack({ align: "leading", spacing: 4, height: 22 + lines * 22, maxWidth: "infinity" }, t("Next resets", 15, "semibold", { height: 22, frameAlign: "top" }), Array.from({ length: lines }, (_, i) => lineOf(up[i])));
 }
 const smallRow = (ctx, g, h) => { const [a, b] = metersOf(g);
-  return VStack({ align: "leading", spacing: 4, height: h, maxWidth: "infinity" }, t(label(g), 13, "semibold", LEFT), t(pct(a), 28, "bold", { color: ACC, accentable: true, contentTransition: "numericText", ...LEFT }),
-    second(g.error && !a ? "read failed" : a ? win(a, true) + " \u00B7 " + when(ctx, a) : "no numbers", 13, LEFT), second(b ? win(b) + " " + pct(b) + " \u00B7 " + when(ctx, b) : "", 13, { ...LEFT, hidden: !b })); };
+  return VStack({ align: "leading", spacing: 4, height: h, maxWidth: "infinity" }, named(g, longName(g), 13, LEFT), t(pct(a), 28, "bold", { color: ACC, accentable: true, contentTransition: "numericText", ...LEFT }), Spacer({ minLength: 0 }),
+    second(g.error && !a ? "read failed" : a ? win(a, true) + " \u00B7 " + when(ctx, a) : "no numbers", 13, LEFT), b ? second(win(b) + " " + pct(b) + " \u00B7 " + when(ctx, b), 13, LEFT) : null); };
 const empty = ctx => VStack({ ...ROOT, design: "rounded", spacing: 8 }, Spacer({ minLength: 0 }), bar(null, 120, 8), t("AI quota", 17, "semibold"), second("No numbers yet", 13), Spacer({ minLength: 0 }));
 
 // The window with the least left, of all tools.
@@ -151,7 +157,7 @@ widget = {
     rectangular: ctx => {
       const m = lowest(ctx.state);
       return VStack({ align: "leading", spacing: 0, ...LEFT },
-        Text(m ? nameOf(m) : "AI quota", { font: 15, weight: "semibold", lineLimit: 1 }),
+        Text(m ? nameOf(m).replace(/^AGY(?= \u00B7)/, "Antigravity") : "AI quota", { font: 15, weight: "semibold", lineLimit: 1 }),
         Text(m ? m.left + "% left" : "No numbers yet", { font: 15, lineLimit: 1 }),
         m ? Progress({ value: m.left, total: 100 }) : null);
     },
