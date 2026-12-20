@@ -8,6 +8,7 @@ Supported tools:
 
 - `agy` (Antigravity CLI)
 - `codex` (Codex CLI)
+- `claude` (Claude Code)
 
 ## How it works
 
@@ -30,6 +31,18 @@ flowchart LR
 
 - `agy`: `agy usage --json` (`collector/agy.py`). The call uses no tokens. The script sets `SSH_CONNECTION`, so that `agy` reads its saved token file when no terminal is present.
 - `codex`: the `account/rateLimits/read` call of `codex app-server` (`collector/codex.py`). The call uses no tokens.
+- `claude`: Claude Code gives `rate_limits` to its status line command (Pro and Max plans). The status line calls `claude.save()` and the collector reads that cache file (`collector/claude.py`). No token is used. The values change only while an interactive Claude Code session is in use on the host.
+
+To connect the status line, add this to the status line script, where `data` is the JSON from stdin:
+
+```python
+try:
+    sys.path.append("/root/ai-quota-feed/collector")
+    import claude
+    claude.save(data)
+except Exception:
+    pass
+```
 
 ## JSON format (version 1)
 
@@ -49,7 +62,7 @@ flowchart LR
 | Field | Meaning |
 | --- | --- |
 | `updated` | Time of the last collector run. Unix time in milliseconds. |
-| `meters[].tool` | `agy` or `codex`. |
+| `meters[].tool` | `agy`, `codex` or `claude`. |
 | `meters[].group` | Model group, for example `Gemini`. Empty string if the tool has no groups. |
 | `meters[].window` | `5h` or `week`. |
 | `meters[].left` | Percent that remains, 0 to 100. |

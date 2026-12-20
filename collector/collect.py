@@ -9,9 +9,10 @@ import urllib.request
 from pathlib import Path
 
 import agy
+import claude
 import codex
 
-READERS = {"agy": agy.read, "codex": codex.read}
+READERS = {"agy": agy.read, "codex": codex.read, "claude": claude.read}
 
 
 def load_env(path):
