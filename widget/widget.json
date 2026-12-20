@@ -1,1 +1,33 @@
-{"skill": "73165ebf.e3ba6fdc", "harness": "1.1", "name": "AI Quota", "prompt": "Show the usage limit that is left for agy and codex, from the quota feed of my VPS: percent left for the 5 hour window and the week window, and when each resets.", "look": {"level": 2, "style": "Level meters", "idea": "How much agy and codex quota is left", "hero": "the lowest percent left, over a segmented level meter", "archetype": "color-coded list", "palette": "deep pink, peach meter segments", "type": "rounded, number 34"}, "hosts": ["ai-quota-feed.example.workers.dev"], "location": false, "settings": [], "connector": null, "updates": [{"kind": "poll", "origin": "inferred", "minutes": 15}]}
+{
+  "skill": "73165ebf.786d06f5",
+  "harness": "1.1",
+  "name": "AI quota",
+  "prompt": "show the quota left of agy, codex and Claude Code from my feed, with reset times",
+  "look": {
+    "level": 2,
+    "style": "fuel dials",
+    "idea": "How much AI quota is left, and when it resets",
+    "hero": "Rings of percent left, lowest first",
+    "archetype": "ring",
+    "palette": "deep green, white ink, gold rings",
+    "type": "rounded"
+  },
+  "hosts": [
+    "ai-quota-feed.example.workers.dev"
+  ],
+  "location": false,
+  "settings": [],
+  "connector": null,
+  "updates": [
+    {
+      "kind": "poll",
+      "origin": "inferred",
+      "minutes": 15
+    },
+    {
+      "kind": "clock",
+      "origin": "inferred",
+      "every": 45
+    }
+  ]
+}
