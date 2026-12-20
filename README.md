@@ -29,6 +29,7 @@ flowchart LR
 ## How the collector reads the quota
 
 - `agy`: `agy usage --json` (`collector/agy.py`). The call uses no tokens. The script sets `SSH_CONNECTION`, so that `agy` reads its saved token file when no terminal is present.
+- `codex`: the `account/rateLimits/read` call of `codex app-server` (`collector/codex.py`). The call uses no tokens.
 
 ## JSON format (version 1)
 
