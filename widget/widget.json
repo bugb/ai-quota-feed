@@ -1,33 +1,33 @@
 {
-  "skill": "73165ebf.786d06f5",
-  "harness": "1.1",
-  "name": "AI quota",
-  "prompt": "show the quota left of agy, codex and Claude Code from my feed, with reset times",
-  "look": {
-    "level": 2,
-    "style": "fuel dials",
-    "idea": "How much AI quota is left, and when it resets",
-    "hero": "Rings of percent left, lowest first",
-    "archetype": "ring",
-    "palette": "deep green, white ink, gold rings",
-    "type": "rounded"
+ "skill": "73165ebf.dff4216b",
+ "harness": "1.1",
+ "name": "AI quota",
+ "prompt": "show the quota left of agy, codex and Claude Code from my feed, with reset times. Claude first and bigger, all tools on one screen, a reset time for each limit",
+ "look": {
+  "level": 2,
+  "style": "Calm ledger",
+  "idea": "Claude quota left first, then agy and Codex",
+  "hero": "the Claude 5 hour percent left, large, with its reset time",
+  "archetype": "number",
+  "palette": "white card or near black, ink and gray text, slate blue",
+  "type": "rounded, number 34"
+ },
+ "hosts": [
+  "ai-quota-feed.example.workers.dev"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 15
   },
-  "hosts": [
-    "ai-quota-feed.example.workers.dev"
-  ],
-  "location": false,
-  "settings": [],
-  "connector": null,
-  "updates": [
-    {
-      "kind": "poll",
-      "origin": "inferred",
-      "minutes": 15
-    },
-    {
-      "kind": "clock",
-      "origin": "inferred",
-      "every": 45
-    }
-  ]
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 45
+  }
+ ]
 }

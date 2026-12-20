@@ -1,17 +1,34 @@
 const URL_FEED = "https://ai-quota-feed.example.workers.dev/replace-with-READ_PATH";
+const FIRST = "claude";   // the tool that leads the widget
 
+// from start.js, as they are
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
+const DAY = 86400000;
+const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;
+const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
+const dayOf = (when, zone) => {
+  if (typeof when === "string" && /^\d{4}-\d{2}-\d{2}([T ][\d:.]+)?$/.test(when)) return dayAt(+when.slice(0, 4), +when.slice(5, 7), +when.slice(8, 10));
+  if (typeof when === "number" && Math.abs(when) < 1e7) return when;
+  const date = new Date(typeof when === "number" && when >= 1e9 && when < 4e9 ? when * 1000 : when ?? NaN), p = {};
+  if (isNaN(date)) return NaN;
+  for (const { type, value } of formatOf("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(date)) p[type] = +value;
+  return dayAt(p.year, p.month, p.day);
+};
+
 const P = (light, dark) => ({ light, dark });
-const GROUND = P("#03642B", "#01421A"), INK = "#FFFFFF", SOFT = P("#FFFFFFC7", "#FFFFFFB8"), GOLD = "#EFDD71";
-const TRACK = { color: INK, opacity: 0.18 };
-const ROOT = { containerBackground: { linear: [GROUND, GROUND] }, tint: GOLD, color: INK, design: "rounded", padding: 4, ...FULL };
+const GROUND = P("#FFFFFF", "#111318"), INK = P("#111827", "#EEF1F6"), GRAY = P("#111827B3", "#EEF1F6B3"), ACC = P("#33507A", "#9CBDEB");
+const TRACK = { color: INK, opacity: 0.15 };
+const ROOT = { containerBackground: { linear: [GROUND, GROUND] }, tint: ACC, color: INK, lineGap: 3, padding: 4, ...FULL };
 const LEFT = { maxWidth: "infinity", frameAlign: "leading" };
-const t = (s, font, weight = "regular", o = {}) => Text(String(s), { font, weight, lineLimit: 1, ...o });
+const t = (s, font, weight = "regular", o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
+const second = (s, font = 13, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
 
 const NAMES = { agy: "agy", codex: "Codex", claude: "Claude" };
-const label = g => g.group === "Claude and GPT" ? "agy 3rd" : g.group === "Gemini" ? "Gemini" : g.group === "Fable" ? "Fable" : NAMES[g.tool] || g.tool;
+const label = g => g.group === "Claude and GPT" ? "agy 3rd" : g.group === "Gemini" ? "Gemini" : g.group === "Fable" ? "Fable" : NAMES[g.tool] || String(g.tool).slice(0, 8);
+const pct = m => (m && typeof m.left === "number" ? Math.round(m.left) + "%" : "\u2013");
+const win = (m, long) => (m.window === "5h" ? (long ? "5 hours" : "5h") : "week");
 
-// One group for each tool and model group. A window whose reset time passed is full again only after the next run.
+// One group for each tool and model group, the leading tool first.
 function groups(state) {
   const out = [];
   for (const m of state.meters || []) {
@@ -21,74 +38,77 @@ function groups(state) {
   }
   for (const tool of Object.keys(state.errors || {}))
     if (!out.some(g => g.tool === tool)) out.push({ tool, group: "", error: true });
-  const low = g => Math.min(g["5h"] ? g["5h"].left : 101, g.week ? g.week.left : 101);
-  return out.sort((a, b) => (b.error - a.error) || low(a) - low(b));
+  const rank = g => (g.tool === FIRST ? (g.group ? 1 : 0) : 2);
+  return out.map((g, i) => [g, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
 }
+const metersOf = g => [g["5h"], g.week].filter(Boolean);
 
-function when(ctx, ms) {
-  if (!ms) return "not started";
-  if (ms <= ctx.now) return "due";
-  const same = new Date(ms).toDateString() === new Date(ctx.now).toDateString();
-  return new Intl.DateTimeFormat(ctx.locale, same ? { hour: "numeric", minute: "2-digit", timeZone: ctx.timeZone }
-    : { weekday: "short", hour: "numeric", timeZone: ctx.timeZone }).format(ms);
+// A short clock time: "22:40", or "10:40p" where the iPhone uses 12 hours.
+function clock(ctx, ms) {
+  const h12 = ctx.units?.hours === 12, p = {};
+  for (const { type, value } of formatOf("en-US", { hour: "numeric", minute: "2-digit", hourCycle: h12 ? "h12" : "h23", timeZone: ctx.timeZone }).formatToParts(new Date(ms))) p[type] = value;
+  return p.hour + ":" + p.minute + (h12 ? String(p.dayPeriod || "").slice(0, 1).toLowerCase() : "");
 }
-
-const nextReset = (ctx, g) => [g["5h"], g.week].filter(m => m && m.resets > ctx.now).sort((a, b) => a.resets - b.resets)[0];
+function when(ctx, m, full) {
+  if (!m || !m.resets) return "\u2013";
+  if (m.resets <= ctx.now) return "due";
+  const day = formatOf(ctx.locale, { weekday: "short", timeZone: ctx.timeZone }).format(new Date(m.resets));
+  return dayOf(m.resets, ctx.timeZone) === dayOf(ctx.now, ctx.timeZone) ? clock(ctx, m.resets) : full ? day + " " + clock(ctx, m.resets) : day;
+}
 const old = ctx => ctx.state.updated && ctx.now - ctx.state.updated > 45 * 60000;
+const failed = ctx => Object.keys(ctx.state.errors || {}).length > 0;
 
-function ring(m, name, size, font) {
-  const share = m ? m.left / 100 : 0, low = m && m.left < 20;
-  return ZStack({ width: size, height: size, label: name + (m ? " " + m.left + " percent left" : " no limit") },
-    Circle({ stroke: TRACK, lineWidth: 3, width: size - 3, height: size - 3 }),
-    share > 0 ? Circle({ stroke: low ? "#FF9F80" : GOLD, lineWidth: 3, lineCap: "round", trim: [0, share], rotation: -90, width: size - 3, height: size - 3, accentable: true }) : null,
-    t(m ? m.left : "–", font, "bold", { monospacedDigit: true, width: size - 11, textAlign: "center", minScale: 0.9 }));
+const bar = (m, w, h = 6) => { const share = m && m.left > 0 ? Math.min(1, m.left / 100) : 0;
+  return ZStack({ align: "leading", width: w, height: h, label: m ? Math.round(m.left) + " percent left" : "No value" }, Capsule({ fill: TRACK, width: w, height: h }), share > 0 ? Capsule({ fill: ACC, width: Math.max(h, w * share), height: h, accentable: true }) : null); };
+const refresh = side => Button({ action: "refresh" }, Icon("arrow-clockwise", { label: "Refresh", font: 17, color: GRAY, width: 32, height: 32, frameAlign: side }));
+const warn = on => Icon("warning", { label: "A reader failed", font: 17, style: "fill", color: ACC, hidden: !on });
+
+// What leads: the first group, its first window, and the other limits of the same tool.
+function plan(ctx) {
+  const gs = groups(ctx.state), main = gs[0], hm = main ? metersOf(main)[0] : null;
+  const side = main ? [...metersOf(main).slice(1).map(m => ({ m, name: win(m) })), ...gs.filter(g => g !== main && g.tool === main.tool).flatMap(g => metersOf(g).map(m => ({ m, name: label(g) })))] : [];
+  return { gs, main, hm, side, others: gs.filter(g => !main || g.tool !== main.tool) };
+}
+const heroLabel = (ctx, p, full) => label(p.main) + (p.hm ? " " + win(p.hm) : "") + " \u00B7 " + (old(ctx) ? "old numbers" : p.hm ? "resets " + when(ctx, p.hm, full) : "no numbers");
+
+// Medium: the leading tool at the top, a table of the other tools below. No pages.
+function medium(ctx, p) {
+  const cols = p.others.slice(0, 3), n = Math.max(cols.length, 1), cw = (ctx.width - 40 - 34 - 6 * n) / n;
+  const cell = m => HStack({ spacing: 4, width: cw }, t(pct(m), 13, "semibold", { monospacedDigit: true, fixedSize: true }), second(m ? when(ctx, m) : "", 13, LEFT));
+  const line = (name, key) => HStack({ spacing: 6, height: 16, maxWidth: "infinity" }, second(name, 13, { width: 34, frameAlign: "leading" }), cols.map(g => cell(g[key])));
+  const sideLine = (name, value, time) => HStack({ spacing: 6, height: 16, width: 150 }, second(name, 13, LEFT), t(value, 13, "semibold", { monospacedDigit: true, fixedSize: true }), second(time, 13, { width: 46, frameAlign: "trailing" }));
+  return VStack({ ...ROOT, design: "rounded", align: "leading", spacing: 0 },
+    HStack({ align: "top", spacing: 8, height: 58, maxWidth: "infinity" },
+      VStack({ align: "leading", spacing: 0, width: 144 }, second(label(p.main) + (p.hm ? " " + win(p.hm) : "") + (old(ctx) ? " \u00B7 old" : ""), 15, { height: 18, ...LEFT }),
+        t(pct(p.hm), 28, "bold", { color: ACC, accentable: true, contentTransition: "numericText", height: 34, ...LEFT }), bar(p.hm, 144, 6)),
+      VStack({ align: "leading", spacing: 4, width: 150 }, sideLine("resets", "", when(ctx, p.hm)), p.side.slice(0, 2).map(s => sideLine(s.name, pct(s.m), when(ctx, s.m))))),
+    Spacer({ minLength: 8 }),
+    VStack({ align: "leading", spacing: 4, height: 56, maxWidth: "infinity" },
+      HStack({ spacing: 6, height: 16, maxWidth: "infinity" }, t(failed(ctx) ? "fail" : "", 13, "semibold", { color: ACC, width: 34, frameAlign: "leading" }), cols.map(g => t(label(g), 13, "semibold", { width: cw, frameAlign: "leading" }))),
+      line("5h", "5h"), line("week", "week")));
 }
 
-function row(ctx, g, height, font) {
-  const next = nextReset(ctx, g);
-  const sub = g.error ? "⚠ read failed" : next ? "resets " + when(ctx, next.resets) : "not started";
-  return HStack({ spacing: 8, height, maxWidth: "infinity" },
-    VStack({ align: "leading", spacing: font > 13 ? 6 : 4, ...LEFT },
-      t(label(g), font, "semibold"),
-      t(sub, font, "regular", { color: g.error ? GOLD : SOFT })),
-    ring(g["5h"], label(g) + " 5 hours", 44, font), ring(g.week, label(g) + " week", 44, font));
+// One limit in a row: name, bar, percent, reset time.
+const limitRow = (ctx, g, m, h, w) => HStack({ spacing: 8, height: h, maxWidth: "infinity" }, t(label(g) + " \u00B7 " + win(m), 13, "semibold", LEFT), bar(m, w - 254), t(pct(m), 13, "semibold", { width: 42, frameAlign: "trailing", monospacedDigit: true }), second(when(ctx, m, true), 13, { width: 70, frameAlign: "trailing" }));
+const rowsOf = (ctx, p, h, w) => p.gs.flatMap(g => metersOf(g).filter(m => m !== p.hm).map(m => limitRow(ctx, g, m, h, w)));
+const hero = (ctx, p, big, extra) => ZStack({ align: "topTrailing", height: big ? 84 : 62, maxWidth: "infinity" }, VStack({ align: "leading", spacing: 0, ...FULL, frameAlign: "topLeading" }, second(heroLabel(ctx, p, true), 15, { height: 18, ...LEFT }),
+  HStack({ align: "center", spacing: 8 }, t(pct(p.hm) + " left", big ? 48 : 34, "bold", { color: ACC, accentable: true, contentTransition: "numericText" }), failed(ctx) ? warn(true) : null)), extra);
+function nextResets(ctx, lines) {
+  const up = groups(ctx.state).flatMap(g => metersOf(g).map(m => ({ g, m }))).filter(x => x.m.resets > ctx.now).sort((a, b) => a.m.resets - b.m.resets);
+  const lineOf = x => HStack({ spacing: 8, height: 18, maxWidth: "infinity", hidden: !x }, t(x ? when(ctx, x.m, true) : "", 13, "semibold", { width: 84, frameAlign: "leading", monospacedDigit: true }), second(x ? label(x.g) + " \u00B7 " + win(x.m) + " \u00B7 now " + pct(x.m) : "", 13, LEFT));
+  return VStack({ align: "leading", spacing: 4, height: 22 + lines * 22, maxWidth: "infinity" }, t("Next resets", 15, "semibold", { height: 22, frameAlign: "top" }), Array.from({ length: lines }, (_, i) => lineOf(up[i])));
 }
-
-const refresh = () => Button({ action: "refresh", style: "plain" }, Icon("arrow-clockwise", { label: "Refresh", font: 17, color: SOFT, width: 32, height: 32, frameAlign: "trailing" }));
-
-function panel(ctx, title, rows) {
-  const stale = old(ctx);
-  return ZStack({ align: "topTrailing", maxWidth: "infinity" },
-    List({ id: "quota", spacing: 0 },
-      Header({ height: 32, spacing: 8, padding: { trailing: 32 } },
-        stale ? HStack({ spacing: 4, ...LEFT }, t("Old", 15, "semibold", { color: GOLD }), Text({ date: ctx.state.updated, style: "relative" }, { font: 15, color: GOLD, lineLimit: 1 }))
-          : t(title, 15, "semibold", { ...LEFT, minScale: 0.9 })),
-      rows),
-    refresh());
-}
-
-function empty(ctx) {
-  return VStack({ spacing: 8, ...FULL },
-    t("AI quota", 17, "semibold"), t("No numbers yet", 13, "regular", { color: SOFT }), refresh());
-}
+const smallRow = (ctx, g, h) => { const [a, b] = metersOf(g);
+  return VStack({ align: "leading", spacing: 4, height: h, maxWidth: "infinity" }, t(label(g), 13, "semibold", LEFT), t(pct(a), 28, "bold", { color: ACC, accentable: true, contentTransition: "numericText", ...LEFT }),
+    second(g.error && !a ? "read failed" : a ? win(a, true) + " \u00B7 " + when(ctx, a) : "no numbers", 13, LEFT), second(b ? win(b) + " " + pct(b) + " \u00B7 " + when(ctx, b) : "", 13, { ...LEFT, hidden: !b })); };
+const empty = ctx => VStack({ ...ROOT, design: "rounded", spacing: 8 }, Spacer({ minLength: 0 }), bar(null, 120, 8), t("AI quota", 17, "semibold"), second("No numbers yet", 13), Spacer({ minLength: 0 }));
 
 // The window with the least left, of all tools.
 function lowest(state) {
   const all = state.meters || [];
   return all.length ? all.reduce((a, b) => b.left < a.left ? b : a) : null;
 }
-const nameOf = m => label(m) + (m.window === "5h" ? " · 5h" : " · week");
-
-function small(ctx) {
-  const m = lowest(ctx.state);
-  if (!m) return VStack(ROOT, empty(ctx));
-  const failed = Object.keys(ctx.state.errors || {}).length;
-  return VStack({ ...ROOT, align: "leading", spacing: 4 },
-    HStack({ spacing: 4, height: 32, maxWidth: "infinity" }, t("Lowest", 15, "regular", { color: SOFT, ...LEFT }), refresh()),
-    t(m.left + "%", 34, "bold", { color: GOLD, accentable: true, contentTransition: "numericText" }),
-    t(nameOf(m), 15, "semibold", { ...LEFT, minScale: 0.9 }),
-    t(failed ? "⚠ read failed" : old(ctx) ? "old numbers" : m.resets ? when(ctx, m.resets) : "not started", 13, "regular", { color: failed || old(ctx) ? GOLD : SOFT, ...LEFT }));
-}
+const nameOf = m => label(m) + (m.window === "5h" ? " \u00B7 5h" : " \u00B7 week");
 
 widget = {
   layout: 2,
@@ -106,24 +126,21 @@ widget = {
     const later = [ctx.state.updated + 46 * 60000, ...(ctx.state.meters || []).map(m => m.resets)];
     return [...new Set(later.filter(at => at > ctx.now))].sort((a, b) => a - b).slice(0, 6).map(at => ({ at, state: {} }));
   },
+  leftOut: { small: ["refresh"], medium: ["refresh"] },
   actions: { async refresh(ctx) { Object.assign(ctx.state, await widget.load(ctx)); } },
   render(ctx) {
-    const f = ctx.family, list = groups(ctx.state);
-    if (f === "small") return small(ctx);
-    if (!list.length) return VStack(ROOT, empty(ctx));
-    const col = { ...ROOT, align: "leading", spacing: 0, frameAlign: "topLeading" };
-    if (f === "medium") return VStack({ ...col, padding: { horizontal: 4 } },
-      panel(ctx, "Left: 5h, week", list.map(g => row(ctx, g, (ctx.height - 64) / 2, 13))));
-    const rows = list.map(g => row(ctx, g, 56, 15));
-    const main = panel(ctx, "Quota left: 5h, week", rows);
-    if (f === "large") return VStack(col, main);
-    const all = [...(ctx.state.meters || [])].sort((a, b) => (a.resets || Infinity) - (b.resets || Infinity));
-    const table = n => VStack({ align: "leading", spacing: 8, maxWidth: "infinity" },
-      t("Next resets", 17, "semibold"),
-      all.slice(0, n).map(m => HStack({ spacing: 8, maxWidth: "infinity" },
-        t(nameOf(m), 15, "regular", LEFT), t(when(ctx, m.resets), 15, "semibold", { fixedSize: true, color: GOLD }))));
-    if (f === "extraWide") return HStack({ ...ROOT, spacing: 32, align: "top" }, table(8), VStack({ width: (ctx.width - 72) / 2 }, main));
-    return VStack({ ...col, spacing: 16 }, VStack({ height: 312 }, main), table(6));
+    const f = ctx.family, p = plan(ctx), cw = ctx.width - 40, ch = ctx.height - 40;
+    if (!p.gs.length) return empty(ctx);
+    const col = { ...ROOT, design: "rounded", align: "leading", spacing: 0 };
+    if (f === "small") return VStack({ ...col, padding: { horizontal: 4, bottom: 4 } }, List({ id: "quota", spacing: 0 }, Header({ height: 32 }, t("Quota", 17, "semibold", LEFT)), p.gs.map(g => smallRow(ctx, g, ctx.height - 68))));
+    if (f === "medium") return medium(ctx, p);
+    const count = p.gs.reduce((n, g) => n + metersOf(g).length, 0) - 1, pitch = (room, top) => Math.max(32, Math.min(top, Math.floor(room / Math.max(count, 1))));
+    if (f === "extraWide") { const w = (cw - 32) / 2;
+      return HStack({ ...ROOT, design: "rounded", spacing: 32, align: "top" }, VStack({ align: "leading", spacing: 0, width: w, maxHeight: "infinity" }, hero(ctx, p, true), Spacer({ minLength: 12 }), nextResets(ctx, 6)),
+        ZStack({ align: "topTrailing", width: w, maxHeight: "infinity" }, List({ id: "quota", spacing: 0 }, Header({ height: 32, padding: { trailing: 40 } }, t("All limits", 17, "semibold", LEFT)), rowsOf(ctx, p, pitch(ch - 32, 40), w)), refresh("trailing"))); }
+    const xl = f === "extraLarge", room = ch - 62 - (xl ? 126 : 0);
+    return VStack(col, hero(ctx, p, false, refresh("topTrailing")), xl ? Spacer({ minLength: 8 }) : null, xl ? nextResets(ctx, 4) : null, xl ? Spacer({ minLength: 8 }) : null,
+      List({ id: "quota", spacing: 0 }, rowsOf(ctx, p, pitch(room, 44), cw)));
   },
   extraWide: ctx => widget.render(ctx),
   lockScreen: {
@@ -134,8 +151,8 @@ widget = {
     rectangular: ctx => {
       const m = lowest(ctx.state);
       return VStack({ align: "leading", spacing: 0, ...LEFT },
-        t(m ? nameOf(m) : "AI quota", 15, "semibold"),
-        t(m ? m.left + "% left" : "No numbers yet", 15),
+        Text(m ? nameOf(m) : "AI quota", { font: 15, weight: "semibold", lineLimit: 1 }),
+        Text(m ? m.left + "% left" : "No numbers yet", { font: 15, lineLimit: 1 }),
         m ? Progress({ value: m.left, total: 100 }) : null);
     },
     inline: ctx => {
