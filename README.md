@@ -133,7 +133,7 @@ Tests: `python3 -m unittest discover -s collector/tests`
 
 ## iPhone widget
 
-`widget/` holds the files of a widget for the Claude app (iOS 26.4 or later). To use it, set your read address in `URL_FEED` in `widget.js` and your host name in `hosts` in `widget.json`, then ask Claude to make the widget from these two files. Keep the artifact private: the file holds the read address.
+`widget/` holds the files of a widget for the Claude app (iOS 26.4 or later). To use it, set your read address in `FEED` in `widget.js` and your host name in `hosts` in `widget.json`, then ask Claude to make the widget from these two files. Keep the artifact private: the file holds the read address.
 
 ## Layout
 
