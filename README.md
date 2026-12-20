@@ -26,6 +26,10 @@ flowchart LR
 4. The widget gets the document from the Worker with a plain GET.
 5. GitHub Actions deploys the Worker on each push to `main` that changes `worker/`. The host needs no Cloudflare login.
 
+## How the collector reads the quota
+
+- `agy`: `agy usage --json` (`collector/agy.py`). The call uses no tokens. The script sets `SSH_CONNECTION`, so that `agy` reads its saved token file when no terminal is present.
+
 ## JSON format (version 1)
 
 ```json
