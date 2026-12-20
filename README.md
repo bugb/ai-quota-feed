@@ -2,7 +2,10 @@
 
 Publish the remaining quota of AI coding CLIs as one small JSON document. An iPhone Home Screen widget reads the document and shows the percent that remains and the time of the next reset.
 
-Status: the Worker and the collector work. The issues list the other work.
+Status: the Worker, the collector and the widget work.
+
+- **Set up your own copy:** [docs/SETUP.md](docs/SETUP.md), from zero, with a check after each step.
+- **AI agents and contributors:** read [AGENTS.md](AGENTS.md) first (rules, tests, layout).
 
 Supported tools:
 
@@ -22,6 +25,7 @@ The leading tool (Claude Code) has the large number. Each limit shows the percen
 flowchart LR
   A[Collector script on a Linux host] -->|reads quota| B[agy CLI]
   A -->|reads quota| C[codex CLI]
+  A -->|reads quota| G[claude CLI]
   A -->|PUT with write token, every 15 min| D[Cloudflare Worker + KV]
   E[iPhone widget] -->|GET at the random path| D
   F[GitHub Actions] -->|wrangler deploy on push to main| D
@@ -48,7 +52,9 @@ flowchart LR
     {"tool": "agy", "group": "Gemini", "window": "5h", "left": 96, "resets": 1797410000000},
     {"tool": "agy", "group": "Gemini", "window": "week", "left": 98, "resets": 1797900000000},
     {"tool": "codex", "group": "", "window": "5h", "left": 80, "resets": 1797410000000},
-    {"tool": "codex", "group": "", "window": "week", "left": 64, "resets": 1797900000000}
+    {"tool": "codex", "group": "", "window": "week", "left": 64, "resets": 1797900000000},
+    {"tool": "claude", "group": "", "window": "5h", "left": 88, "resets": 1797410000000},
+    {"tool": "claude", "group": "", "window": "week", "left": 57, "resets": 1797900000000}
   ],
   "errors": {}
 }
@@ -58,7 +64,7 @@ flowchart LR
 | --- | --- |
 | `updated` | Time of the last collector run. Unix time in milliseconds. |
 | `meters[].tool` | `agy`, `codex` or `claude`. |
-| `meters[].group` | Model group, for example `Gemini`. Empty string if the tool has no groups. |
+| `meters[].group` | Model group, for example `Gemini` for `agy` or `Fable` for a model limit of `claude`. Empty string for the main limit of a tool. |
 | `meters[].window` | `5h` or `week`. |
 | `meters[].left` | Percent that remains, 0 to 100. |
 | `meters[].resets` | Time of the next reset. Unix time in milliseconds, or `null`. |
@@ -121,7 +127,7 @@ Then put the new address in the widget. The address is the `READ_URL` line in `.
 
 ## Install the collector
 
-The host needs Python 3, and `agy`, `codex` and `claude` must be logged in as `root`. The unit files expect the repo at `/root/ai-quota-feed`.
+The host needs Python 3, and `agy`, `codex` and `claude` must be logged in as `root`. The unit files expect the repo at `/root/ai-quota-feed`. For another folder or user, see step 8 of [docs/SETUP.md](docs/SETUP.md).
 
 1. Make `.env` in the repo root with mode 600. `.env.example` shows the names.
 2. Run one time by hand: `python3 collector/collect.py`
@@ -146,13 +152,19 @@ Logo credits: the widget loads the Claude logo (Anthropic), the Antigravity logo
 ## Layout
 
 ```
+AGENTS.md    guide for AI agents and contributors (CLAUDE.md links to it)
+docs/SETUP.md  setup from zero
 collector/   script that reads the quota and sends the JSON
 worker/      Cloudflare Worker and wrangler config
 .github/workflows/   deploy workflow for the Worker
 systemd/     service and timer units
 widget/      copy of the iPhone widget files
-docs/        pictures for this README
+docs/        setup guide and the picture for this README
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
 
 ## Security
 
