@@ -1,0 +1,45 @@
+name: Deploy Worker
+
+on:
+  push:
+    branches: [main]
+    paths: ["worker/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          READ_PATH: ${{ secrets.READ_PATH }}
+          WRITE_TOKEN: ${{ secrets.WRITE_TOKEN }}
+        run: |
+          file="$RUNNER_TEMP/secrets.json"
+          trap 'rm -f "$file"' EXIT
+          (umask 077; jq -n '{READ_PATH: env.READ_PATH, WRITE_TOKEN: env.WRITE_TOKEN}' > "$file")
+          # The workers.dev name can show who owns the account, so keep it out of the log.
+          npx wrangler deploy --secrets-file "$file" 2>&1 |
+            sed -E 's#[A-Za-z0-9.-]+\.workers\.dev#[hidden].workers.dev#g'

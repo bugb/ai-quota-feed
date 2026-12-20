@@ -97,6 +97,20 @@ No secret is in git. The values are in three places:
 - It never starts on `pull_request_target`. A pull request from a fork gets no secrets.
 - It runs `wrangler deploy` and sets `READ_PATH` and `WRITE_TOKEN` as Worker secrets.
 
+### Change the read address
+
+Do this on the host, in the repo. The steps print no value.
+
+```sh
+new=$(openssl rand -hex 32)
+sed -i -f - .env <<<"s/^READ_PATH=.*/READ_PATH=$new/; s#^\(READ_URL=https://[^/]*/\).*#\1$new#"
+printf %s "$new" | gh secret set READ_PATH
+unset new
+gh workflow run deploy-worker.yml
+```
+
+Then put the new address in the widget. The address is the `READ_URL` line in `.env`.
+
 ## Planned layout
 
 ```
