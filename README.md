@@ -10,6 +10,21 @@ Supported tools:
 - `codex` (Codex CLI)
 - `claude` (Claude Code)
 
+## What it looks like
+
+The widget on the iPhone Home Screen. The leading tool (Claude Code) has the large number. Each limit shows the percent that remains and its reset time.
+
+<p>
+  <img src="docs/widget-medium.png" alt="Medium widget: Claude 5 hour quota as a large number, with week and Fable limits beside it, and a table for Gemini, agy 3rd and Codex" width="520">
+</p>
+<p>
+  <img src="docs/widget-large.png" alt="Large widget in light mode: one row for each limit with a bar, a percent and a reset time" width="300">
+  <img src="docs/widget-large-dark.png" alt="Large widget in dark mode" width="300">
+  <img src="docs/widget-small.png" alt="Small widget: Claude quota with its reset times" width="210">
+</p>
+
+Medium, large (light and dark mode) and small. The pictures are previews with sample data, so the font and the numbers differ from a real iPhone. The widget also has sizes for the Lock Screen.
+
 ## How it works
 
 ```mermaid
@@ -133,7 +148,7 @@ Tests: `python3 -m unittest discover -s collector/tests`
 
 ## iPhone widget
 
-`widget/` holds the files of a widget for the Claude app (iOS 26.4 or later). To use it, set your read address in `URL_FEED` in `widget.js` and your host name in `hosts` in `widget.json`, then ask Claude to make the widget from these two files. Keep the artifact private: the file holds the read address.
+`widget/` holds the files of a widget for the Claude app (iOS 26.4 or later). To use it, set your read address in `URL_FEED` in `widget.js` and your host name in `hosts` in `widget.json`, then ask Claude to make the widget from these two files. To put another tool first, change `FIRST` in `widget.js`. Keep the artifact private: the file holds the read address.
 
 ## Layout
 
@@ -143,6 +158,7 @@ worker/      Cloudflare Worker and wrangler config
 .github/workflows/   deploy workflow for the Worker
 systemd/     service and timer units
 widget/      copy of the iPhone widget files
+docs/        pictures for this README
 ```
 
 ## Security
