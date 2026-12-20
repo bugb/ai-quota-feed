@@ -4,3 +4,5 @@
 node_modules/
 .wrangler/
 __pycache__/
+.dev.vars
+.dev.vars.*

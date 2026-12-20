@@ -1,0 +1,14 @@
+{
+  "name": "ai-quota-feed",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Request logs hold the URL, and the URL holds READ_PATH. Keep logs off.
+  "observability": { "enabled": false },
+  // No id: the first deploy creates the namespace.
+  "kv_namespaces": [{ "binding": "FEED" }],
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }
+  ]
+}

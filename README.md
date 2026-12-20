@@ -110,3 +110,14 @@ widget/      copy of the iPhone widget files (optional)
 ## Security
 
 Do not commit real addresses, tokens, account names or IP addresses. Use placeholders in examples.
+
+## Worker development
+
+```sh
+cd worker
+npm ci
+npm test         # starts `wrangler dev` with test values
+npm run dev      # reads local values from worker/.dev.vars (names in worker/.env.example)
+```
+
+The rate limit is 30 requests per minute for each IP address. A request over the limit gets 429. A new PUT can take 60 seconds to show in each Cloudflare location.
