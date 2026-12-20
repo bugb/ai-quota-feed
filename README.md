@@ -2,9 +2,9 @@
 
 Publish the remaining quota of AI coding CLIs as one small JSON document. An iPhone Home Screen widget reads the document and shows the percent that remains and the time of the next reset.
 
-Status: plan only. The issues list the work.
+Status: the Worker and the collector work. The issues list the other work.
 
-Supported tools (planned):
+Supported tools:
 
 - `agy` (Antigravity CLI)
 - `codex` (Codex CLI)
@@ -89,7 +89,7 @@ No secret is in git. The values are in three places:
 - `CLOUDFLARE_API_TOKEN`: make it in the Cloudflare dashboard. Scope: edit Workers scripts and Workers KV, for one account only.
 - `READ_PATH` and `WRITE_TOKEN`: make them on the host with `openssl rand -hex 32`.
 - Save each value with `gh secret set NAME` and send the value through a pipe. Do not print a value and do not put it in a command line.
-- The env file on the host has mode `600`. See `.env.example` (planned) for the names.
+- The env file on the host has mode `600`. See `.env.example` for the names.
 
 ## Deploy (CI/CD)
 
@@ -111,7 +111,25 @@ gh workflow run deploy-worker.yml
 
 Then put the new address in the widget. The address is the `READ_URL` line in `.env`.
 
-## Planned layout
+## Install the collector
+
+The host needs Python 3, and `agy` and `codex` must be logged in as `root`. The unit files expect the repo at `/root/ai-quota-feed`.
+
+1. Make `.env` in the repo root with mode 600. `.env.example` shows the names.
+2. Run one time by hand: `python3 collector/collect.py`
+3. Start the timer:
+
+```sh
+install -m 644 systemd/ai-quota-feed.service systemd/ai-quota-feed.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now ai-quota-feed.timer
+systemctl list-timers ai-quota-feed.timer
+journalctl -u ai-quota-feed.service -n 20
+```
+
+Tests: `python3 -m unittest discover -s collector/tests`
+
+## Layout
 
 ```
 collector/   script that reads the quota and sends the JSON

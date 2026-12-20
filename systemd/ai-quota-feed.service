@@ -1,0 +1,14 @@
+[Unit]
+Description=Send the AI CLI quota to the Worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/root/ai-quota-feed/.env
+Environment=HOME=/root
+Environment=PATH=/root/.local/bin:/usr/local/bin:/usr/bin:/bin
+StateDirectory=ai-quota-feed
+ExecStart=/usr/bin/python3 /root/ai-quota-feed/collector/collect.py
+TimeoutStartSec=300
+Nice=10
