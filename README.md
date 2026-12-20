@@ -148,6 +148,10 @@ Tests: `python3 -m unittest discover -s collector/tests`
 
 ## iPhone widget
 
+<img src="widget/preview.png" width="540" alt="The widget in small, medium and large sizes, with example numbers">
+
+The picture shows the layout with example numbers. It is drawn on a computer, so an iPhone can look a little different.
+
 `widget/` holds the files of a widget for the Claude app (iOS 26.4 or later). To use it, set your read address in `URL_FEED` in `widget.js` and your host name in `hosts` in `widget.json`, then ask Claude to make the widget from these two files. To put another tool first, change `FIRST` in `widget.js`. Keep the artifact private: the file holds the read address.
 
 Logo credits: the widget loads the Claude logo (Anthropic), the Antigravity logo (Google) and the Codex logo (OpenAI). Each logo and name belongs to its owner. This project has no link to these companies.
