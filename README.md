@@ -31,18 +31,7 @@ flowchart LR
 
 - `agy`: `agy usage --json` (`collector/agy.py`). The call uses no tokens. The script sets `SSH_CONNECTION`, so that `agy` reads its saved token file when no terminal is present.
 - `codex`: the `account/rateLimits/read` call of `codex app-server` (`collector/codex.py`). The call uses no tokens.
-- `claude`: Claude Code gives `rate_limits` to its status line command (Pro and Max plans). The status line calls `claude.save()` and the collector reads that cache file (`collector/claude.py`). No token is used. The values change only while an interactive Claude Code session is in use on the host.
-
-To connect the status line, add this to the status line script, where `data` is the JSON from stdin:
-
-```python
-try:
-    sys.path.append("/root/ai-quota-feed/collector")
-    import claude
-    claude.save(data)
-except Exception:
-    pass
-```
+- `claude`: `claude -p /usage` (`collector/claude.py`). The call uses no tokens. If the output has no 5-hour line, the feed has no 5-hour row for `claude`.
 
 ## JSON format (version 1)
 
@@ -126,7 +115,7 @@ Then put the new address in the widget. The address is the `READ_URL` line in `.
 
 ## Install the collector
 
-The host needs Python 3, and `agy` and `codex` must be logged in as `root`. The unit files expect the repo at `/root/ai-quota-feed`.
+The host needs Python 3, and `agy`, `codex` and `claude` must be logged in as `root`. The unit files expect the repo at `/root/ai-quota-feed`.
 
 1. Make `.env` in the repo root with mode 600. `.env.example` shows the names.
 2. Run one time by hand: `python3 collector/collect.py`
