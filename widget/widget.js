@@ -126,7 +126,8 @@ widget = {
     if (!r.ok) throw new Error("HTTP " + r.status + " for the quota feed");
     const doc = await r.json();
     if (!Array.isArray(doc.meters)) throw new Error("bad quota feed");
-    return { meters: doc.meters, errors: doc.errors || {}, updated: doc.updated };
+    // agy also has a group for Claude and GPT models. The owner does not want it.
+    return { meters: doc.meters.filter(m => m.group !== "Claude and GPT"), errors: doc.errors || {}, updated: doc.updated };
   },
   timeline(ctx) {
     const later = [ctx.state.updated + 46 * 60000, ...(ctx.state.meters || []).map(m => m.resets)];
