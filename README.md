@@ -15,9 +15,9 @@ Supported tools:
 
 ## What it looks like
 
-<img src="docs/widget.png" width="540" alt="The widget in small, medium and large sizes, with example numbers">
+<img src="docs/widget.png" width="720" alt="Two iPhone Home Screens with the widget at the top: light mode with the medium and small sizes, dark mode with the large size">
 
-The leading tool (Claude Code) has the large number. Each limit shows the percent that remains and its reset time. The picture is drawn on a computer with example numbers, so an iPhone can look a little different. The widget also has sizes for the Lock Screen.
+Left: light mode with the medium and small sizes. Right: dark mode with the large size. The leading tool (Claude Code) has the large number. Each limit shows the percent that remains and its reset time. The picture is a mockup drawn on a computer with example numbers: the phone, the wallpaper and the app icons are placeholders, and a real iPhone can look a little different. The widget also has sizes for the Lock Screen.
 
 ## How it works
 
